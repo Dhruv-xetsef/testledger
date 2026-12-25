@@ -182,3 +182,23 @@ def test_memo_survives_non_utf8_console(tmp_path: Path, cfg: Config):
     assert proc.returncode == 0, stderr
     out = proc.stdout.decode("cp1252")
     assert "Quality Investment Memo" in out and "save ? $" in out
+
+
+def test_pr_comment_without_writeoffs(tmp_path: Path):
+    summary = {
+        "net_usd": 0.0,
+        "total_cost_usd": 12.5,
+        "portfolio_roi": 0.0,
+        "regressions_caught": 0,
+        "window_days": 30,
+        "annualised_writeoff_savings_usd": 0.0,
+        "annualised_demote_savings_usd": 0.0,
+        "verdicts": {},
+    }
+    (tmp_path / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+    (tmp_path / "writeoffs.json").write_text("[]", encoding="utf-8")
+    res = CliRunner().invoke(app, ["pr-comment", str(tmp_path)])
+    assert res.exit_code == 0, res.output
+    assert "No tests to retire, quarantine, demote or fix in this window." in res.output
+    assert "| Test | Verdict |" not in res.output
+    assert "|---|---" not in res.output
